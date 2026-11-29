@@ -352,11 +352,21 @@ Login concluído
 **Saída (resumo):** Confirmou o login (`Programer1804`) e abriu o PR
 [mfigueireddo/engenharia-de-requisitos#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9)
 do branch `Programer1804:joao-pedro-feijoo-costa/uc32-cartoes` para a `main` do
-grupo, com a descrição pelo modelo. O projeto não tem CI. Fez um commit final só
-com este registro e o transcript atualizado. Não fez merge; falta a revisão de
-outro integrante.
+grupo, com a descrição pelo modelo. O projeto não tem CI. Fez um commit
+(`0074328`) com este registro e o transcript atualizado.
 
-**Arquivos alterados:** este registro e o transcript.
+O GitHub mostrou o PR **com conflito**: a IA tinha comparado com a `main` do
+fork, que estava desatualizada, e não com a do grupo, onde o UC31 (PR #8) já
+tinha entrado. Seguindo o AGENTS.md (atualizar o branch com a `main`), juntou a
+`main` do grupo no branch. Os cinco conflitos eram de acréscimos no mesmo lugar e
+foram resolvidos mantendo as duas partes: `main.py` (routers `acompanhamento` e
+`cartoes`), `App.tsx` (rotas que exigem login), `paginas.css`, `INDICE.md` e
+`ESTRUTURA.md`. A regra do UC31 ficou como 21 e a de cartões virou 22, e o
+trecho "Crescimento previsto" foi ajustado porque o UC31 já está feito. Depois
+do merge: `pytest` → 188 passed, 1 skipped; `npm run build` → ok. Não fez
+merge do PR; falta a revisão de outro integrante.
+
+**Arquivos alterados:** este registro, o transcript e o commit de merge com a `main` do grupo.
 
 **Decisão humana:** aceito.
 
@@ -389,6 +399,7 @@ outro integrante.
   cartões desenhados e estado vazio, atalho no Início (também para visitantes)
   e apelido opcional do cartão, sem gravar o nome do titular.
 - **Testes:** `cd backend && python -m pytest` → 180 passed, 1 skipped
+  (188 passed, 1 skipped depois de juntar a `main` com o UC31)
   (RF-27, aguarda PAGAMENTO_CARTAO); `cd frontend && npm run build` → ok.
   Teste manual no navegador (banco temporário) dos fluxos E1, recusa, cadastro e
   remoção; log e banco conferidos sem número nem CVV.
@@ -396,7 +407,9 @@ outro integrante.
   tiraria o humano da conta; o atalho "sumiu" (interação 10). Primeiro nome de branch/registro diferente do que o humano
   queria (corrigido); tentou rodar os testes com o Python 3.9 do sistema e teve
   que recriar o `.venv` com 3.12; o painel do navegador oculto travou algumas
-  ações (contornado lendo a página por texto/JS). Nenhuma alucinação de requisito.
+  ações (contornado lendo a página por texto/JS); abriu o PR sem conferir a
+  `main` do grupo (só a do fork) e ele veio com conflito, resolvido em seguida.
+  Nenhuma alucinação de requisito.
 - **Pendências:** RF-27 (criar PAGAMENTO_CARTAO com `ON DELETE SET NULL` e
   destravar o teste pulado); RNF-11 no gateway real; ligar a tela 08
   (Pagamento) à lista de cartões quando o pagamento for feito; revisão e
