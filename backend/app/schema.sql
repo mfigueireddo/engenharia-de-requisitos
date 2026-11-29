@@ -7,8 +7,11 @@
 -- - ENUM e BOOLEAN não existem no SQLite: CHECK (... IN ...) e INTEGER 0/1.
 -- - Colunas a mais, marcadas "extra" abaixo, que o diagrama não tem mas a ERS ou
 --   uma decisão do grupo exigem (sessão, bloqueio de login, cache do SGL...).
--- - Tabelas de pagamento e fidelidade ainda não existem: entram com os casos
---   de uso delas (decisão do grupo em 2026-11-19). CARTAO_SALVO entrou com o UC32.
+-- - Tabelas de fidelidade ainda não existem: entram com o caso de uso delas
+--   (decisão do grupo em 2026-11-19). CARTAO_SALVO entrou com o UC32, e
+--   PAGAMENTO + PAGAMENTO_CARTAO com o pagamento por cartão salvo (2026-11-29);
+--   PAGAMENTO_PIX e PAGAMENTO_PONTOS entram com o Pix e a fidelidade.
+-- - PAGAMENTO.valor DECIMAL(10,2) virou valor_centavos INTEGER (RNF-23).
 -- - CARTAO_SALVO (UC32): coluna extra impressao_digital, com
 --   UNIQUE(cliente_id, impressao_digital), para barrar o mesmo cartão duas vezes
 --   no mesmo cliente (decisão do grupo em 2026-11-25). O RF-24 diz que o sistema
@@ -365,8 +368,8 @@ END;
 -- Só o que o gateway devolve (token, bandeira, 4 últimos dígitos) e a validade
 -- MM/AA. O número completo e o CVV nunca chegam ao banco (RF-24, RNF-12).
 -- ON DELETE CASCADE: excluir o cliente exclui os cartões (RF-28, RN-13).
--- RF-27 (remover o cartão não apaga pagamentos) fica garantido quando
--- PAGAMENTO_CARTAO existir, com cartao_salvo_id ON DELETE SET NULL (diagrama).
+-- RF-27 (remover o cartão não apaga pagamentos): PAGAMENTO_CARTAO.cartao_salvo_id
+-- é ON DELETE SET NULL (ver PAGAMENTO, abaixo).
 CREATE TABLE IF NOT EXISTS cartao_salvo (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     cliente_id        INTEGER NOT NULL REFERENCES cliente(id) ON DELETE CASCADE,   -- RF-26, RF-28
@@ -379,3 +382,52 @@ CREATE TABLE IF NOT EXISTS cartao_salvo (
     apelido           TEXT    CHECK (apelido IS NULL OR length(trim(apelido)) BETWEEN 1 AND 30),  -- extra: ver cabeçalho
     UNIQUE (cliente_id, impressao_digital)
 );
+
+-- ===========================================================================
+-- PAGAMENTO (UC28 passo 11, tela 08; RN-08, RNF-01, RNF-02). Table-Per-Type
+-- (RNF-21): por enquanto só a subtabela de cartão; Pix e pontos entram depois.
+-- ===========================================================================
+CREATE TABLE IF NOT EXISTS pagamento (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    pedido_id      INTEGER NOT NULL REFERENCES pedido(id),
+    tipo           TEXT    NOT NULL CHECK (tipo IN ('PIX', 'CARTAO', 'PONTOS')),
+    status         TEXT    NOT NULL CHECK (status IN (
+                       'PENDENTE', 'APROVADO', 'RECUSADO', 'EXPIRADO', 'ESTORNADO')),
+    valor_centavos INTEGER NOT NULL CHECK (valor_centavos >= 0),   -- RNF-23
+    data_hora      TEXT    NOT NULL
+);
+
+-- RNF-02: no máximo um pagamento aprovado (ou em andamento) por pedido.
+CREATE UNIQUE INDEX IF NOT EXISTS pagamento_um_aprovado_por_pedido
+    ON pagamento (pedido_id) WHERE status IN ('PENDENTE', 'APROVADO');
+
+-- Histórico (Ap. B): pagamentos nunca são apagados fisicamente (RNF-22).
+CREATE TRIGGER IF NOT EXISTS pagamento_nunca_apagado
+BEFORE DELETE ON pagamento
+BEGIN
+    SELECT RAISE(ABORT, 'pagamento não pode ser apagado (RNF-22)');
+END;
+
+-- RF-27: remover o cartão salvo não apaga o pagamento; cartao_salvo_id vira NULL.
+CREATE TABLE IF NOT EXISTS pagamento_cartao (
+    pagamento_id       INTEGER PRIMARY KEY REFERENCES pagamento(id) ON DELETE CASCADE,
+    cartao_salvo_id    INTEGER REFERENCES cartao_salvo(id) ON DELETE SET NULL,      -- RF-27
+    tipo_cartao        TEXT    NOT NULL CHECK (tipo_cartao IN ('CREDITO', 'DEBITO')),
+    codigo_autorizacao TEXT
+);
+
+-- Trigger do diagrama: cada pagamento fica só na subtabela do seu tipo. E o
+-- cartão usado é do mesmo cliente do pedido (RN-02, RNF-13).
+CREATE TRIGGER IF NOT EXISTS pagamento_cartao_valido
+BEFORE INSERT ON pagamento_cartao
+BEGIN
+    SELECT CASE
+        WHEN (SELECT tipo FROM pagamento WHERE id = NEW.pagamento_id) <> 'CARTAO'
+        THEN RAISE(ABORT, 'pagamento não é do tipo CARTAO')
+        WHEN NEW.cartao_salvo_id IS NOT NULL
+             AND (SELECT cliente_id FROM cartao_salvo WHERE id = NEW.cartao_salvo_id)
+                 <> (SELECT p.cliente_id FROM pagamento g JOIN pedido p ON p.id = g.pedido_id
+                      WHERE g.id = NEW.pagamento_id)
+        THEN RAISE(ABORT, 'cartão não pertence ao cliente do pedido (RNF-13)')
+    END;
+END;

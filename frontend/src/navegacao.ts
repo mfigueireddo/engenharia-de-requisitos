@@ -11,7 +11,8 @@ export type Rota =
   | { tela: "sacola" }
   | { tela: "cupons" }
   | { tela: "checkout" }
-  | { tela: "cartoes" }
+  | { tela: "cartoes"; pagamentoId?: number } // pagamentoId: voltar ao pagamento desse pedido
+  | { tela: "pagamento"; pedidoId: number }
   | { tela: "pedido-recebido"; pedidoId: number }
   | { tela: "pedido"; pedidoId: number }
   | { tela: "pedidos" }
@@ -37,7 +38,9 @@ export function lerRota(hash: string = window.location.hash): Rota {
     case "checkout":
       return { tela: "checkout" };
     case "cartoes":
-      return { tela: "cartoes" };
+      return Number(params.get("pagamento")) ? { tela: "cartoes", pagamentoId: Number(params.get("pagamento")) } : { tela: "cartoes" };
+    case "pagamento":
+      return Number(partes[1]) ? { tela: "pagamento", pedidoId: Number(partes[1]) } : { tela: "pedidos" };
     case "pedido-recebido":
       return { tela: "pedido-recebido", pedidoId: Number(partes[1]) };
     case "pedido":
@@ -63,6 +66,10 @@ export function caminhoDe(rota: Rota): string {
       return `#/pedido-recebido/${rota.pedidoId}`;
     case "pedido":
       return `#/pedido/${rota.pedidoId}`;
+    case "pagamento":
+      return `#/pagamento/${rota.pedidoId}`;
+    case "cartoes":
+      return rota.pagamentoId ? `#/cartoes?pagamento=${rota.pagamentoId}` : "#/cartoes";
     default:
       return `#/${rota.tela}`;
   }

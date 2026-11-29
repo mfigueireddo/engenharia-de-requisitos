@@ -299,6 +299,10 @@ export const api = {
     ),
   pedidos: () => requisitar<PedidoResumo[]>("/pedidos"),
   pedido: (pedidoId: number) => requisitar<Pedido>(`/pedidos/${pedidoId}`),
+
+  // Pagamento do pedido com cartão salvo (UC28 passo 11, tela 08)
+  pagarPedido: (pedidoId: number, cartao_id: number, total_centavos: number) =>
+    requisitar<{ pedido: Pedido }>(`/pedidos/${pedidoId}/pagamento`, json("POST", { cartao_id, total_centavos })),
   conectarPedido: (pedidoId: number) => {
     const protocolo = window.location.protocol === "https:" ? "wss:" : "ws:";
     const token = lerToken() ?? "";

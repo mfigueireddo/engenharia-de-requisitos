@@ -39,6 +39,16 @@ def _tudo_do_banco(banco) -> str:
     return "\n".join(str(tuple(l)) for t in tabelas for l in banco.execute(f"SELECT * FROM {t}"))
 
 
+def _valores_legiveis(banco) -> list[str]:
+    """Valores de texto do banco, sem tokens, hashes e datas: um CVV de 3 dígitos
+    pode aparecer por acaso dentro de um hash aleatório (teste instável)."""
+    import re
+    tabelas = [n for (n,) in banco.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    valores = [str(v) for t in tabelas for l in banco.execute(f"SELECT * FROM {t}") for v in tuple(l) if v is not None]
+    aleatorio = re.compile(r"^(tok_\w+|[0-9a-f]{32,}|\$2[aby]\$.+|\d{4}-\d{2}-\d{2}T.*)$")
+    return [v for v in valores if not aleatorio.match(v)]
+
+
 @pytest.fixture
 def bia(novo_cliente):
     return novo_cliente(email="bia@exemplo.com", nome="Bia")
@@ -96,7 +106,7 @@ def test_rf24_guarda_apenas_token_ultimos_digitos_bandeira_e_validade(client, an
 
     conteudo = _tudo_do_banco(banco)
     assert VISA not in conteudo
-    assert CVV not in conteudo
+    assert all(CVV not in v for v in _valores_legiveis(banco))
     assert "ANA SILVA" not in conteudo  # o nome do titular não é gravado (decisão de 2026-11-26)
 
 
@@ -264,10 +274,16 @@ def test_rnf13_cartao_de_outro_cliente_nao_aparece_nem_pode_ser_removido(client,
     assert [c["id"] for c in client.get("/api/cartoes", headers=ana).json()] == [cartao["id"]]
 
 
-@pytest.mark.skip(reason="RF-27 depende da tabela PAGAMENTO_CARTAO (cartao_salvo_id ON DELETE SET NULL), "
-                         "que entra com o pagamento. Pendência registrada no schema.sql.")
-def test_rf27_remover_cartao_nao_apaga_pagamentos():
-    pass
+def test_rf27_remover_cartao_nao_apaga_pagamentos(client, ana, sgl, banco):
+    from test_pagamentos import _cartao as cadastrar, _pagar, _pedido
+    pedido = _pedido(client, ana)
+    cartao_id = cadastrar(client, ana)
+    assert _pagar(client, ana, pedido, cartao_id).status_code == 201
+    assert client.delete(f"/api/cartoes/{cartao_id}", headers=ana).status_code == 204
+    [pagamento] = banco.execute(
+        "SELECT g.status, c.cartao_salvo_id FROM pagamento g JOIN pagamento_cartao c ON c.pagamento_id = g.id "
+        "WHERE g.pedido_id = ?", (pedido["id"],)).fetchall()
+    assert (pagamento["status"], pagamento["cartao_salvo_id"]) == ("APROVADO", None)  # ON DELETE SET NULL
 
 
 # --- RF-28 / RN-13: excluir a conta exclui os cartões ---------------------------------

@@ -10,12 +10,14 @@
 // - E1: campos vazios são apontados junto ao campo e nada é enviado.
 // - E2: recusa ou gateway fora do ar mostram a mensagem; nada é salvo.
 // O número e o CVV ficam só no estado do formulário e são apagados ao salvar (RNF-12).
+// Vindo do pagamento (#/cartoes?pagamento=12), a tela oferece voltar ao pagamento
+// do mesmo pedido (decisão do grupo em 2026-11-29).
 import { FormEvent, useState } from "react";
 import { api, CartaoSalvo, ErroApi, NovoCartao } from "../api";
 import {
   Aviso, Botao, Campo, Carregando, Cartao, EstadoVazio, Folha, IconeCadeado, IconeCartaoCredito, IconeLixeira, Tela,
 } from "../componentes";
-import { voltar } from "../navegacao";
+import { ir, voltar } from "../navegacao";
 import { useCarregar } from "../useCarregar";
 
 const VAZIO: NovoCartao = { numero: "", nome: "", validade: "", cvv: "", apelido: "" };
@@ -45,7 +47,7 @@ function mascaraValidade(texto: string): string {
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }
 
-export default function Cartoes() {
+export default function Cartoes({ pagamentoId }: { pagamentoId?: number }) {
   const { dados: cartoes, setDados, erro: erroCarga, carregando, recarregar } = useCarregar(api.cartoes, []);
   const [formAberto, setFormAberto] = useState(false);
   const [form, setForm] = useState<NovoCartao>(VAZIO);
@@ -118,6 +120,10 @@ export default function Cartoes() {
     }
   }
 
+  function voltarAoPagamento() {
+    if (pagamentoId) ir({ tela: "pagamento", pedidoId: pagamentoId }, { substituir: true });
+  }
+
   function abrirForm() {
     setSucesso(null);
     setErro(null);
@@ -128,8 +134,16 @@ export default function Cartoes() {
 
   return (
     <Tela titulo="Meus cartões" subtitulo="Para pagar seus pedidos mais rápido" fundo="cinza"
-      aoVoltar={() => voltar({ tela: "inicio" })}>
-      {sucesso ? <Aviso tom="sucesso">{sucesso}</Aviso> : null}
+      aoVoltar={() => (pagamentoId ? voltarAoPagamento() : voltar({ tela: "inicio" }))}>
+      {pagamentoId && !(cartoes && cartoes.length > 0) ? (
+        <Aviso tom="info">Salve um cartão e volte para pagar o pedido #{pagamentoId}.</Aviso>
+      ) : null}
+      {pagamentoId && cartoes && cartoes.length > 0 && !formAberto ? (
+        <Aviso tom={sucesso ? "sucesso" : "info"}
+          acao={<Botao variante="texto" onClick={voltarAoPagamento}>Voltar ao pagamento</Botao>}>
+          {sucesso ?? `Escolha o cartão no pagamento do pedido #${pagamentoId}.`}
+        </Aviso>
+      ) : sucesso ? <Aviso tom="sucesso">{sucesso}</Aviso> : null}
       {erro && !formAberto ? <Aviso tom="erro">{erro}</Aviso> : null}
 
       {carregando ? <Carregando texto="Buscando seus cartões…" /> : null}

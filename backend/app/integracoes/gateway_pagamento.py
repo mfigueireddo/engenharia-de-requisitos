@@ -2,8 +2,9 @@
 
 O gateway é sistema externo (ERS 2.3, 3.3). No cadastro de cartão (UC32,
 passos 5 e 6) o BurguerJá envia os dados digitados e recebe um token, a
-bandeira e os 4 últimos dígitos, ou uma recusa. O pagamento de pedidos poderá
-acrescentar funções aqui, usando o mesmo padrão.
+bandeira e os 4 últimos dígitos, ou uma recusa. No pagamento de um pedido
+(UC28 passo 11, tela 08) envia o token e o valor e recebe a aprovação (com um
+código de autorização) ou a recusa da transação (ERS 3.3).
 
 Este módulo faz o papel do gateway: todas as checagens do cartão (número pelo
 algoritmo de Luhn, bandeira, validade, CVV) ficam aqui dentro, não no
@@ -15,6 +16,8 @@ Números de teste (dados_simulados/gateway_cartoes.json):
 - 4111 1111 1111 1111 (Visa) e 5555 5555 5555 4444 (Mastercard): aprovados;
 - 4000 0000 0000 0002: recusado;
 - 4000 0000 0000 0119: o gateway não responde (estoura o tempo limite).
+- 4000 0000 0000 0341: é salvo, mas toda cobrança com ele é recusada;
+- 4000 0000 0000 9995: é salvo, mas o gateway não responde na cobrança.
 
 Toda chamada tem tempo limite e tratamento de erro (RNF-19). O número completo
 e o CVV nunca aparecem em mensagens de erro nem em exceções (RNF-12).
@@ -51,6 +54,11 @@ class CartaoTokenizado:
     bandeira: str
     ultimos_4_digitos: str
     impressao_digital: str
+
+
+@dataclass(frozen=True)
+class CobrancaAprovada:
+    codigo_autorizacao: str
 
 
 class CartaoRecusado(Exception):
@@ -124,9 +132,16 @@ def _transporte_simulado(dados: dict) -> object:
     if numero in testes["recusados"]:
         return _recusa("Cartão recusado pela operadora. Tente outro cartão.")
 
+    # O comportamento na cobrança fica no próprio token, como num gateway real,
+    # que sabe do lado dele o que acontece com cada cartão.
+    prefixo = "tok_"
+    if numero in testes["cobranca_recusada"]:
+        prefixo = "tok_recusa_"
+    elif numero in testes["cobranca_sem_resposta"]:
+        prefixo = "tok_semresposta_"
     return {
         "aprovado": True,
-        "token": "tok_" + secrets.token_hex(16),  # aleatório a cada cadastro
+        "token": prefixo + secrets.token_hex(16),  # aleatório a cada cadastro
         "bandeira": bandeira,
         "ultimos_4_digitos": numero[-4:],
         "impressao_digital": hmac.new(_CHAVE_IMPRESSAO_SIMULADA, numero.encode(), hashlib.sha256).hexdigest(),
@@ -185,3 +200,48 @@ def tokenizar_cartao(
         # `from None`: a exceção original (que pode citar os dados) não vai para o log.
         raise IntegracaoIndisponivel(SISTEMA, _sem_dados_do_cartao(exc.motivo, dados)) from None
     return _validar(resposta)
+
+
+# ---------------------------------------------------------------------------
+# Cobrança (pagamento de pedido com cartão salvo)
+# ---------------------------------------------------------------------------
+
+def _transporte_cobranca_simulado(dados: dict) -> object:
+    token = dados["token"]
+    if token.startswith("tok_semresposta_"):
+        time.sleep(tempo_limite_padrao() + 1)  # passa do tempo limite de quem chama
+        return _recusa("sem resposta")
+    if token.startswith("tok_recusa_"):
+        return _recusa("Pagamento recusado pela operadora. Tente outro cartão.")
+    if not token.startswith("tok_"):
+        return _recusa("Cartão não reconhecido pelo gateway.")
+    return {"aprovado": True, "codigo_autorizacao": "AUT" + "".join(secrets.choice("0123456789") for _ in range(6))}
+
+
+def cobrar_cartao(
+    token: str,
+    valor_centavos: int,
+    chave_idempotencia: str,
+    *,
+    transporte: Transporte = _transporte_cobranca_simulado,
+    tempo_limite: float | None = None,
+) -> CobrancaAprovada:
+    """Cobra `valor_centavos` no cartão do `token` (UC28 passo 11, ERS 3.3).
+
+    `chave_idempotencia` identifica a cobrança (um pedido): um gateway real não
+    cobra duas vezes a mesma chave (RNF-02). Levanta CartaoRecusado se o gateway
+    recusar, e IntegracaoIndisponivel se ele não responder a tempo, der erro ou
+    responder em formato inesperado (RNF-01, RNF-19).
+    """
+    dados = {"token": token, "valor_centavos": valor_centavos, "chave_idempotencia": chave_idempotencia}
+    resposta = chamar_com_tempo_limite(SISTEMA, transporte, dados, tempo_limite=tempo_limite)
+    if not isinstance(resposta, dict) or not isinstance(resposta.get("aprovado"), bool):
+        raise IntegracaoIndisponivel(SISTEMA, "resposta em formato inesperado")
+    if not resposta["aprovado"]:
+        mensagem = resposta.get("mensagem")
+        raise CartaoRecusado(mensagem if isinstance(mensagem, str) and mensagem
+                             else "Pagamento recusado. Tente outro cartão.")
+    codigo = resposta.get("codigo_autorizacao")
+    if not isinstance(codigo, str) or not codigo:
+        raise IntegracaoIndisponivel(SISTEMA, "resposta em formato inesperado")
+    return CobrancaAprovada(codigo)

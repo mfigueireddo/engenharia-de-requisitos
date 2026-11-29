@@ -15,11 +15,12 @@ import EmBreve from "./paginas/EmBreve";
 import AcompanharPedido from "./paginas/AcompanharPedido";
 import Entrar from "./paginas/Entrar";
 import Inicio from "./paginas/Inicio";
+import Pagamento from "./paginas/Pagamento";
 import Pedidos from "./paginas/Pedidos";
 import PedidoRecebido from "./paginas/PedidoRecebido";
 import Sacola from "./paginas/Sacola";
 
-const EXIGEM_LOGIN: Rota["tela"][] = ["sacola", "cupons", "checkout", "pedido-recebido", "pedidos", "pedido", "cartoes"];
+const EXIGEM_LOGIN: Rota["tela"][] = ["sacola", "cupons", "checkout", "pedido-recebido", "pedidos", "pedido", "cartoes", "pagamento"];
 
 function Telas() {
   const rota = useRota();
@@ -48,7 +49,9 @@ function Telas() {
     case "checkout":
       return <Checkout />;
     case "cartoes":
-      return <Cartoes />;
+      return <Cartoes key={rota.pagamentoId ?? 0} pagamentoId={rota.pagamentoId} />;
+    case "pagamento":
+      return <Pagamento key={rota.pedidoId} pedidoId={rota.pedidoId} />;
     case "pedido-recebido":
       return <PedidoRecebido pedidoId={rota.pedidoId} />;
     case "pedido":

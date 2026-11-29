@@ -9,7 +9,8 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from . import db, seguranca
-from .routers import acompanhamento, auth, carrinho, cartoes, cupons, enderecos, pedidos, saude, unidades
+from .routers import (acompanhamento, auth, carrinho, cartoes, cupons, enderecos, pagamentos, pedidos,
+                      saude, unidades)
 
 
 @asynccontextmanager
@@ -30,4 +31,5 @@ app.include_router(cupons.router)
 app.include_router(cartoes.router)
 app.include_router(enderecos.router)
 app.include_router(pedidos.router)
+app.include_router(pagamentos.router)
 app.include_router(acompanhamento.router)

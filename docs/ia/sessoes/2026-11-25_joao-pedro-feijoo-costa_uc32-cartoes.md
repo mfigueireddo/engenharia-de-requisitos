@@ -370,6 +370,109 @@ merge do PR; falta a revisão de outro integrante.
 
 **Decisão humana:** aceito.
 
+### 15 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+<gh auth login digitado de novo no terminal, sem mensagem>
+```
+
+**Saída (resumo):** A IA conferiu que o `gh` continuava logado e avisou que não
+era preciso logar de novo (Ctrl+C para cancelar). Depois, uma revisão automática
+de segurança apontou que o UC31 (código de outro integrante, que veio no merge)
+manda o token de sessão na URL do WebSocket. A IA não mexeu nesse código: avisou
+o humano e sugeriu abrir uma issue para o UC31.
+
+**Arquivos alterados:** nenhum.
+
+**Decisão humana:** seguiu para um pedido novo (interação 16).
+
+### 16 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+O PR do UC32 (cartões) ficou faltando uma coisa: quando o cliente finaliza um pedido de retirada ou drive-thru, não aparece a opção de pagar com os cartões que ele já cadastrou.
+
+Fecha o PR #9 (sem apagar o branch joao-pedro-feijoo-costa/uc32-cartoes), faz as mudanças nesse mesmo branch e depois abre um PR novo com tudo junto, atualizando a descrição.
+
+O que falta: cria a tela de pagamento no front usando o que já fizemos de cartões (GET /api/cartoes, mostrando tipo "Visa final 1234"). Se o cliente não tiver nenhum cartão, mostra uma mensagem avisando e um botão que leva pra "Meus cartões". Depois de cadastrar, ele tem que conseguir voltar pro início e refazer o pedido normalmente.
+
+Não mexe no que já está funcionando (cadastro/remoção de cartão, carrinho, cupom, acompanhamento).
+
+Antes de começar, me confirma duas coisas: a ERS não tem "comer no local", só entrega, retirada e drive-thru. E é só a tela de escolher o cartão, ou também cobrar pelo gateway simulado?
+
+Para testar crie uma nova conta e teste as possibilidades. Não toque nas contas demo que ja estão inseridas no BD
+
+Cartão de teste aprovado: 4111 1111 1111 1111, validade 12/30, qualquer CVV.
+```
+
+**Saída (resumo):** Antes de codar, a IA leu o UC28, a RN-08 a RN-12 e a seção
+de falhas (RNF-01, RNF-02) e confirmou: a ERS só tem Entrega, Retirada e
+Drive-thru. Também apontou duas coisas da ERS que mudavam o pedido: todo pedido
+vai para o pagamento (UC28, passo 11), inclusive Entrega; e o pedido já é
+criado (RECEBIDO, com a sacola esvaziada) antes do pagamento, então "refazer o
+pedido" deixaria um pedido parado sem pagamento. Encontrou o checkout na `main`,
+trocado pelo GitHub Desktop (o stash dele só guardava o transcript desta
+sessão); voltou ao branch sem mexer no stash. Fechou o PR #9 sem apagar o
+branch.
+
+Implementado (UC28 passo 11, tela 08):
+- esquema: `pagamento` e `pagamento_cartao` como no diagrama (valor em centavos);
+  `cartao_salvo_id ON DELETE SET NULL` (fecha o **RF-27**, que estava pendente);
+  índice único "um pagamento aprovado por pedido" (RNF-02); trigger que impede
+  apagar pagamento (RNF-22); trigger "subtabela do tipo certo + cartão do mesmo
+  cliente do pedido" (RNF-13);
+- gateway simulado: `cobrar_cartao` com chave de idempotência `pedido-<id>`;
+  dois números de teste novos, que são salvos mas falham na cobrança
+  (`4000…0341` recusa, `4000…9995` não responde);
+- `POST /api/pedidos/{id}/pagamento`: cobra o total do servidor (RNF-14) se for
+  igual ao mostrado (RNF-26). Trava o banco (`BEGIN IMMEDIATE`) antes do
+  gateway, para dois toques cobrarem uma vez só (RNF-02). Aprovado: grava o
+  pagamento, registra a notificação PAGO (RN-08) e publica no WebSocket do UC31.
+  Recusado: o RECUSADO fica no histórico e o pedido continua RECEBIDO.
+  Sem resposta: nada é gravado e o cliente é avisado para tentar mais tarde
+  (RNF-01);
+- front: tela `Pagamento` (cartões salvos como "Visa final 1234", estado vazio
+  com "Ir para Meus cartões", resumo de valores, botão "Pagar R$ X" bloqueado
+  enquanto paga); o Checkout leva ao pagamento; "Meus cartões" ganhou "Voltar
+  ao pagamento" quando vem dele; a tela de pedido confirmado mostra "Pagamento
+  aprovado" e "Acompanhar pedido".
+O cadastro e a remoção de cartão, o carrinho, o cupom e o acompanhamento não
+mudaram.
+
+Testes: `test_pagamentos.py` (16 testes: as três modalidades, RNF-02 com dois
+toques simultâneos, recusa, gateway sem resposta, RNF-26, RNF-13, cancelado e
+o esquema). O teste pulado do RF-27 virou um teste real. Um teste antigo de
+cartões falhava às vezes (o CVV `737` aparecia por acaso dentro de um hash
+aleatório); foi corrigido para olhar campo por campo, e 15 rodadas seguidas
+passaram. `pytest` → 203 passed (5 rodadas); `npm run build` → ok.
+
+Teste no app com uma **conta nova** (as contas de demonstração não foram
+tocadas): pedido de retirada → tela de pagamento sem cartão → "Ir para Meus
+cartões" → cadastro do `4000…0341` → "Voltar ao pagamento" → recusa mostrada,
+pedido segue RECEBIDO → cadastro do Visa `4111…` → pagamento aprovado →
+"Pedido confirmado!" → acompanhamento mostra "Pago". Depois, pela API, a mesma
+conta fez um pedido drive-thru na Botafogo, pagou e o segundo pagamento foi
+barrado (409). A senha da conta de teste foi gerada e não foi mostrada.
+
+**Arquivos alterados:** `backend/app/schema.sql`,
+`backend/app/integracoes/gateway_pagamento.py`,
+`backend/app/integracoes/dados_simulados/gateway_cartoes.json`,
+`backend/app/servicos/pagamentos.py` (novo), `backend/app/routers/pagamentos.py`
+(novo), `backend/app/main.py`, `backend/tests/test_pagamentos.py` (novo),
+`backend/tests/test_cartoes.py`, `frontend/src/paginas/Pagamento.tsx` (novo),
+`frontend/src/paginas/Cartoes.tsx`, `frontend/src/paginas/Checkout.tsx`,
+`frontend/src/paginas/PedidoRecebido.tsx`, `frontend/src/api.ts`,
+`frontend/src/navegacao.ts`, `frontend/src/App.tsx`, `ESTRUTURA.md`,
+`README.md`, este registro.
+
+**Decisão humana:** respondeu às perguntas: (1) pagamento nas três modalidades;
+(2) cobrar pelo gateway simulado (PAGAMENTO, PAGAMENTO_CARTAO, PAGO, RNF-01,
+RNF-02; sem Pix, pontos nem envio ao SGL); (3) sem cartão, o cliente cadastra
+e volta ao pagamento do mesmo pedido, sem refazer nada.
+
 ## Divergências e lacunas da ERS encontradas
 
 - **D1. UC13 não existe.** A 4.5.1 diz que o UC32 "complementa o UC13, que apenas
@@ -378,8 +481,8 @@ merge do PR; falta a revisão de outro integrante.
   implementado).
 - **D2. Campos do formulário** não estão especificados ("dados do cartão").
 - **D3. Gateway simulado:** a ERS não diz como o gateway decide recusar.
-- **D4. RF-27** depende de `PAGAMENTO_CARTAO` (`cartao_salvo_id` com
-  `ON DELETE SET NULL` no diagrama), tabela que ainda não existe.
+- **D4. RF-27** dependia de `PAGAMENTO_CARTAO` (`cartao_salvo_id` com
+  `ON DELETE SET NULL` no diagrama). Resolvido em 2026-11-29, junto com o pagamento.
 - **D5. RF-28 / RN-13:** não existe exclusão de conta no app; só o
   `ON DELETE CASCADE` garante a regra.
 - **D6. Cartão repetido** (a ERS não fala disso): o humano decidiu bloquear.
@@ -388,18 +491,25 @@ merge do PR; falta a revisão de outro integrante.
 - **D8. Apelido do cartão** (fora da ERS): opcional, só no cadastro. O nome do
   titular não é usado como padrão nem gravado, para não ir contra o RF-24, o
   RNF-12 e o RNF-16. Decisão do humano em 2026-11-26.
+- **D9. Pagamento só com cartão salvo** (decisão de 2026-11-29): a tela 08 da
+  ERS também mostra Pix e pontos, que ficam fora. O envio ao SGL depois de PAGO
+  (RN-08) também fica fora. O cliente sem cartão volta ao pagamento do mesmo
+  pedido, em vez de refazer o pedido (o UC28 cria o pedido antes do pagamento).
 - **D7. RNF-11 (HTTPS)** não foi tratado aqui: o gateway é simulado e roda no
   mesmo processo.
 
 ## Resultado
 
-- **Entregue:** UC32 completo na API e na tela (cadastrar, listar, remover),
+- **Entregue:** pagamento do pedido com cartão salvo (tela 08) nas três
+  modalidades, com cobrança no gateway simulado e o RF-27 fechado. UC32 completo
+  na API e na tela (cadastrar, listar, remover),
   com E1, E2, A1 e cartão repetido bloqueado; gateway simulado reutilizável pelo
   pagamento; números de teste no README. Depois: tela "Meus cartões" com
   cartões desenhados e estado vazio, atalho no Início (também para visitantes)
   e apelido opcional do cartão, sem gravar o nome do titular.
 - **Testes:** `cd backend && python -m pytest` → 180 passed, 1 skipped
-  (188 passed, 1 skipped depois de juntar a `main` com o UC31)
+  (188 passed, 1 skipped depois de juntar a `main` com o UC31; 203 passed, sem
+  pulados, com o pagamento)
   (RF-27, aguarda PAGAMENTO_CARTAO); `cd frontend && npm run build` → ok.
   Teste manual no navegador (banco temporário) dos fluxos E1, recusa, cadastro e
   remoção; log e banco conferidos sem número nem CVV.
@@ -410,11 +520,12 @@ merge do PR; falta a revisão de outro integrante.
   ações (contornado lendo a página por texto/JS); abriu o PR sem conferir a
   `main` do grupo (só a do fork) e ele veio com conflito, resolvido em seguida.
   Nenhuma alucinação de requisito.
-- **Pendências:** RF-27 (criar PAGAMENTO_CARTAO com `ON DELETE SET NULL` e
-  destravar o teste pulado); RNF-11 no gateway real; ligar a tela 08
-  (Pagamento) à lista de cartões quando o pagamento for feito; revisão e
-  aprovação do PR [#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9)
-  por outro integrante.
+- **Pendências:** Pix e pontos na tela 08; envio do pedido pago ao SGL
+  (RN-08); um botão "Pagar" no acompanhamento (UC31) para pedidos ainda
+  RECEBIDO, que fica para combinar com o dono do UC31; RNF-11 no gateway real;
+  token do WebSocket do UC31 na URL (achado da revisão de segurança, código de
+  outro integrante); revisão e aprovação do PR novo por outro integrante (o
+  [#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9) foi fechado).
 
 ## Reflexão
 

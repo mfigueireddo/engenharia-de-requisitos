@@ -128,7 +128,7 @@ export default function Checkout() {
       salvarCupomSelecionado(null);
       guardarPedido(pedido, previa.carrinho.unidade?.nome ?? "");
       await recarregarCarrinho().catch(() => null);
-      ir({ tela: "pedido-recebido", pedidoId: pedido.id }, { substituir: true });
+      ir({ tela: "pagamento", pedidoId: pedido.id }, { substituir: true });  // UC28 passo 11
     } catch (e) {
       if (e instanceof ErroApi && e.motivo === "valores_mudaram") {
         setAvisoValores(true);  // RNF-26: mostra os valores novos antes de cobrar
