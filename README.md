@@ -24,8 +24,20 @@ Senha de todos: `demo1234`.
 |---|---|
 | `demo@burguerja.com` | Cliente básico com 2 endereços (PUC e Jardim Botânico) e 3 cupons |
 | `ana@burguerja.com` | Sacola pronta na Gávea e cupons (UC29, UC30 e UC28 direto) |
-| `bruno@burguerja.com` | 2 pedidos já feitos, endereço perto da Botafogo e cupons |
+| `bruno@burguerja.com` | 2 pedidos já feitos, endereço perto da Botafogo, cupons e um cartão (Visa final 1111, apelido "Cartão pessoal") |
 | `carla@burguerja.com` | Conta nova: sem endereço, sacola, pedido ou cupom |
+
+### Cartões de teste (UC32, gateway simulado)
+
+No app: Início → **Meus cartões**. Use qualquer nome, validade futura (ex.: `12/30`) e CVV de 3 dígitos. O apelido é opcional.
+Quem tem banco local de antes do apelido: `bash scripts/rodar.sh --resetar-banco`.
+
+| Número | Resultado |
+|---|---|
+| `4111 1111 1111 1111` | Aprovado (Visa) |
+| `5555 5555 5555 4444` | Aprovado (Mastercard) |
+| `4000 0000 0000 0002` | Recusado |
+| `4000 0000 0000 0119` | Gateway não responde (erro após 3 s) |
 
 ## Passo a passo (dois terminais)
 

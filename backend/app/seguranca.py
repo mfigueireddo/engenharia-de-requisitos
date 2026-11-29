@@ -14,7 +14,10 @@ import sqlite3
 from datetime import timedelta
 
 import bcrypt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from . import db, relogio
@@ -88,3 +91,14 @@ def cliente_atual(
         raise HTTPException(401, "Sessão inválida ou expirada. Entre novamente.",
                             headers={"WWW-Authenticate": "Bearer"})
     return linha
+
+
+async def erro_validacao_sem_entrada(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 de validação sem os valores enviados (RNF-12).
+
+    O padrão do FastAPI devolve em cada erro o campo "input" com o que o cliente
+    mandou, o que repetiria o número e o CVV do cartão (UC32). Aqui só ficam o
+    tipo, o local e a mensagem do erro.
+    """
+    erros = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(erros)})

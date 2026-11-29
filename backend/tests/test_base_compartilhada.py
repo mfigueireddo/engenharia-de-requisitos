@@ -22,6 +22,10 @@ def _foto(caminho) -> dict:
                 "ORDER BY id").fetchall(),
             "cupons": conn.execute(
                 "SELECT id, cliente_id, codigo FROM cupom_promocional ORDER BY id").fetchall(),
+            # O token do gateway é aleatório a cada cadastro; o resto é igual.
+            "cartoes": conn.execute(
+                "SELECT id, cliente_id, bandeira, ultimos_4_digitos, validade FROM cartao_salvo "
+                "ORDER BY id").fetchall(),
         }
     finally:
         conn.close()
@@ -59,10 +63,18 @@ def test_base_tem_os_cenarios_prometidos(banco_temporario):
     assert conn.execute("SELECT COUNT(*) FROM endereco_pedido WHERE pedido_id = ?",
                         (pedidos[0]["id"],)).fetchone()[0] == 1
 
+    # Bruno: um cartão salvo (UC32), só com o que o RF-24 permite; nada do número nem do CVV.
+    cartoes = conn.execute("SELECT * FROM cartao_salvo").fetchall()
+    assert [(c["cliente_id"], c["bandeira"], c["ultimos_4_digitos"]) for c in cartoes] == [(bruno, "Visa", "1111")]
+    numero, cvv = "4111111111111111", base.CARTOES[0][1]["cvv"]
+    for cartao in cartoes:
+        assert all(numero not in str(v) and v != cvv for v in tuple(cartao))
+
     # Carla: conta vazia.
     carla = cliente("carla@burguerja.com")
     assert conn.execute("SELECT COUNT(*) FROM endereco_cliente WHERE cliente_id = ?", (carla,)).fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM carrinho WHERE cliente_id = ?", (carla,)).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cartao_salvo WHERE cliente_id = ?", (carla,)).fetchone()[0] == 0
 
     # Ninguém começa logado.
     assert conn.execute("SELECT COUNT(*) FROM sessao").fetchone()[0] == 0

@@ -7,8 +7,18 @@
 -- - ENUM e BOOLEAN não existem no SQLite: CHECK (... IN ...) e INTEGER 0/1.
 -- - Colunas a mais, marcadas "extra" abaixo, que o diagrama não tem mas a ERS ou
 --   uma decisão do grupo exigem (sessão, bloqueio de login, cache do SGL...).
--- - Tabelas de pagamento, cartão salvo e fidelidade ainda não existem:
---   entram com os casos de uso delas (decisão do grupo em 2026-11-19).
+-- - Tabelas de pagamento e fidelidade ainda não existem: entram com os casos
+--   de uso delas (decisão do grupo em 2026-11-19). CARTAO_SALVO entrou com o UC32.
+-- - CARTAO_SALVO (UC32): coluna extra impressao_digital, com
+--   UNIQUE(cliente_id, impressao_digital), para barrar o mesmo cartão duas vezes
+--   no mesmo cliente (decisão do grupo em 2026-11-25). O RF-24 diz que o sistema
+--   guarda "apenas" token, 4 últimos dígitos, bandeira e validade; a impressão
+--   digital é um HMAC calculado pelo gateway, não revela o número, e a
+--   divergência foi aceita conscientemente (registro da sessão de 2026-11-25).
+-- - CARTAO_SALVO.apelido (extra, opcional, até 30 caracteres): nome que o
+--   cliente dá ao cartão no cadastro (decisão do grupo em 2026-11-26; fora da
+--   ERS). Vazio = NULL e a tela mostra "Visa final 1234". O nome do titular
+--   nunca é gravado (RF-24, RNF-12, RNF-16).
 -- - CUPOM_PROMOCIONAL (UC30): percentual_desconto DECIMAL(5,2) virou
 --   percentual_desconto_centesimos INTEGER (1000 = 10,00%), para as contas de
 --   dinheiro não usarem float (RNF-23); as datas de validade são texto
@@ -348,3 +358,24 @@ BEFORE DELETE ON uso_cupom
 BEGIN
     SELECT RAISE(ABORT, 'uso de cupom não pode ser apagado (RNF-22)');
 END;
+
+-- ===========================================================================
+-- CARTÕES SALVOS (UC32, RF-24 a RF-28, RNF-12).
+-- ===========================================================================
+-- Só o que o gateway devolve (token, bandeira, 4 últimos dígitos) e a validade
+-- MM/AA. O número completo e o CVV nunca chegam ao banco (RF-24, RNF-12).
+-- ON DELETE CASCADE: excluir o cliente exclui os cartões (RF-28, RN-13).
+-- RF-27 (remover o cartão não apaga pagamentos) fica garantido quando
+-- PAGAMENTO_CARTAO existir, com cartao_salvo_id ON DELETE SET NULL (diagrama).
+CREATE TABLE IF NOT EXISTS cartao_salvo (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente_id        INTEGER NOT NULL REFERENCES cliente(id) ON DELETE CASCADE,   -- RF-26, RF-28
+    ultimos_4_digitos TEXT    NOT NULL CHECK (length(ultimos_4_digitos) = 4
+                                              AND ultimos_4_digitos NOT GLOB '*[^0-9]*'),
+    bandeira          TEXT    NOT NULL CHECK (length(trim(bandeira)) > 0),
+    validade          TEXT    NOT NULL CHECK (validade GLOB '[0-1][0-9]/[0-9][0-9]'),
+    token_gateway     TEXT    NOT NULL UNIQUE,
+    impressao_digital TEXT    NOT NULL,                                             -- extra: ver cabeçalho
+    apelido           TEXT    CHECK (apelido IS NULL OR length(trim(apelido)) BETWEEN 1 AND 30),  -- extra: ver cabeçalho
+    UNIQUE (cliente_id, impressao_digital)
+);

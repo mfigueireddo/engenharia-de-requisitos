@@ -16,7 +16,8 @@ Clientes (todos com a senha demo1234):
 - demo@burguerja.com  — o cliente de scripts/dados_demo.py (endereços da PUC e do Jardim Botânico + cupons).
 - ana@burguerja.com   — sacola pronta na Gávea e cupons do wireframe 07, para testar UC29, UC30 e UC28 direto.
 - bruno@burguerja.com — dois pedidos já feitos (entrega na Gávea e retirada na
-                        Botafogo), um endereço perto da Botafogo e cupons.
+                        Botafogo), um endereço perto da Botafogo, cupons e um
+                        cartão salvo (Visa final 1111, apelido "Cartão pessoal", UC32).
 - carla@burguerja.com — conta nova: sem endereço, sem sacola, sem pedido e sem cupom.
 """
 
@@ -26,7 +27,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import db
-from app.routers import auth, carrinho, cupons, enderecos, pedidos, unidades
+from app.routers import auth, carrinho, cartoes, cupons, enderecos, pedidos, unidades
 
 from . import dados_demo
 
@@ -52,6 +53,14 @@ ENDERECOS = {
     ],
 }
 
+# Cartões salvos (UC32), cadastrados pela API com números de teste do gateway
+# simulado (app/integracoes/gateway_pagamento.py). O banco fica só com token,
+# 4 últimos dígitos, bandeira e validade (RF-24); número e CVV não são guardados.
+CARTOES = [
+    ("bruno@burguerja.com", {"numero": "4111 1111 1111 1111", "nome": "BRUNO LIMA",
+                             "validade": "12/30", "cvv": "123", "apelido": "Cartão pessoal"}),
+]
+
 # (e-mail, unidade, [(produto, quantidade, observação)])
 SACOLAS = [
     ("ana@burguerja.com", "BurguerJá Gávea", [
@@ -73,7 +82,7 @@ PEDIDOS = [
 def _api() -> FastAPI:
     """A API com as rotas usadas aqui, montada sem depender de app/main.py."""
     api = FastAPI()
-    for modulo in (auth, unidades, carrinho, cupons, enderecos, pedidos):
+    for modulo in (auth, unidades, carrinho, cartoes, cupons, enderecos, pedidos):
         api.include_router(modulo.router)
     return api
 
@@ -151,6 +160,9 @@ def recriar() -> None:
 
         for email, unidade, itens in SACOLAS:
             _encher_sacola(c, _entrar(c, email), unidades_por_nome, unidade, itens)
+
+        for email, cartao in CARTOES:
+            _ok(c.post("/api/cartoes", headers=_entrar(c, email), json=cartao), 201)
 
     with closing(db.conectar()) as conn, conn:
         conn.execute("DELETE FROM sessao")  # a base começa sem ninguém logado

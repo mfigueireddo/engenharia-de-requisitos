@@ -11,6 +11,7 @@ export type Rota =
   | { tela: "sacola" }
   | { tela: "cupons" }
   | { tela: "checkout" }
+  | { tela: "cartoes" }
   | { tela: "pedido-recebido"; pedidoId: number }
   | { tela: "pedidos" }
   | { tela: "fidelidade" };
@@ -34,6 +35,8 @@ export function lerRota(hash: string = window.location.hash): Rota {
       return { tela: "cupons" };
     case "checkout":
       return { tela: "checkout" };
+    case "cartoes":
+      return { tela: "cartoes" };
     case "pedido-recebido":
       return { tela: "pedido-recebido", pedidoId: Number(partes[1]) };
     case "pedidos":

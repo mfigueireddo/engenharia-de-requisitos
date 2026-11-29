@@ -1,0 +1,5 @@
+{
+  "_comentario": "Números de teste do Gateway de Pagamento simulado (UC32). Qualquer outro número com formato válido (Luhn, bandeira conhecida, validade não vencida, CVV certo) é aprovado.",
+  "recusados": ["4000000000000002"],
+  "sem_resposta": ["4000000000000119"]
+}

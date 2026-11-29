@@ -26,17 +26,22 @@ export class ErroApi extends Error {
     public status: number,
     mensagem: string,
     public motivo?: string,
+    /** Erros por campo do formulário ({ numero: "Informe o número do cartão." }). */
+    public campos: Record<string, string> = {},
   ) {
     super(mensagem);
   }
 }
 
-function mensagemDoErro(status: number, corpo: unknown): { mensagem: string; motivo?: string } {
+function mensagemDoErro(
+  status: number,
+  corpo: unknown,
+): { mensagem: string; motivo?: string; campos?: Record<string, string> } {
   const detail = (corpo as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return { mensagem: detail };
   if (detail && typeof detail === "object" && !Array.isArray(detail)) {
-    const d = detail as { mensagem?: string; motivo?: string };
-    if (d.mensagem) return { mensagem: d.mensagem, motivo: d.motivo };
+    const d = detail as { mensagem?: string; motivo?: string; campos?: Record<string, string> };
+    if (d.mensagem) return { mensagem: d.mensagem, motivo: d.motivo, campos: d.campos };
   }
   if (Array.isArray(detail)) return { mensagem: "Confira os dados informados." };
   if (status >= 500) return { mensagem: "O serviço está indisponível agora. Tente de novo em instantes." };
@@ -68,8 +73,8 @@ async function requisitar<T>(caminho: string, init: RequestInit = {}): Promise<T
   const corpo = await resp.json().catch(() => null);
   if (!resp.ok) {
     if (resp.status === 401 && token) aoExpirarSessao();
-    const { mensagem, motivo } = mensagemDoErro(resp.status, corpo);
-    throw new ErroApi(resp.status, mensagem, motivo);
+    const { mensagem, motivo, campos } = mensagemDoErro(resp.status, corpo);
+    throw new ErroApi(resp.status, mensagem, motivo, campos);
   }
   return corpo as T;
 }
@@ -185,6 +190,19 @@ export type CupomAplicado = {
   desconto_cupom_centavos: number;
 };
 
+/** Cartão salvo (UC32): só bandeira, 4 últimos dígitos e validade chegam ao app (RF-24). */
+export type CartaoSalvo = {
+  id: number;
+  bandeira: string;
+  ultimos_4_digitos: string;
+  validade: string;
+  apelido: string | null; // opcional, dado pelo cliente no cadastro (fora da ERS, decisão de 2026-11-26)
+  descricao: string; // "Visa final 1234"
+};
+
+/** Dados digitados no formulário. Vão ao back-end só para o gateway; nunca são guardados (RNF-12). */
+export type NovoCartao = { numero: string; nome: string; validade: string; cvv: string; apelido: string };
+
 export type Previa = {
   carrinho: Carrinho;
   tipos_atendimento_disponiveis: TipoAtendimento[];
@@ -243,6 +261,11 @@ export const api = {
   cupons: () => requisitar<CupomDisponivel[]>("/cupons"),
   aplicarCupom: (codigo: string) =>
     requisitar<CupomAplicado & { subtotal_centavos: number }>("/cupons/aplicar", json("POST", { codigo })),
+  // Cadastrar e remover cartão (UC32)
+  cartoes: () => requisitar<CartaoSalvo[]>("/cartoes"),
+  cadastrarCartao: (dados: NovoCartao) => requisitar<CartaoSalvo>("/cartoes", json("POST", dados)),
+  removerCartao: (id: number) => requisitar<void>(`/cartoes/${id}`, json("DELETE")),
+
   previa: (tipo_atendimento: TipoAtendimento, endereco_id: number | null, codigo_cupom?: string | null) =>
     requisitar<Previa>("/pedidos/previa", json("POST", { tipo_atendimento, endereco_id, codigo_cupom: codigo_cupom ?? null })),
   confirmarPedido: (
