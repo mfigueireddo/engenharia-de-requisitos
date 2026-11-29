@@ -11,7 +11,7 @@
 | Modelo (ID exato) | claude-opus-5-5 |
 | Modo de uso | agente |
 | Branch | joao-pedro-feijoo-costa/uc32-cartoes |
-| Commits | um commit no fim da sessão, com código, registro e transcript (o hash está no PR) |
+| Commits | 64fb296 (código, registro e transcript) + commit final do registro; PR [#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9) |
 | Transcript | docs/ia/transcripts/2026-11-25_joao-pedro-feijoo-costa_1f3b0d9f-5d35-45cc-934d-863cf757b32a.jsonl |
 | Sessão anterior | — |
 
@@ -314,12 +314,51 @@ faça o commit e abra o PR
 Rodou `pytest` e `npm run build`, revisou o diff e o transcript (sem
 segredos, `.db`, `.venv` ou `node_modules`), fez um único commit no branch
 `joao-pedro-feijoo-costa/uc32-cartoes` com código, registro e transcript, enviou
-o branch e abriu o PR preenchendo o modelo de `.github/pull_request_template.md`.
-Não fez merge (AGENTS.md, seção 6).
+o branch e preparou a descrição do PR pelo modelo de `.github/pull_request_template.md`.
+Commit `64fb296` enviado para `origin` (fork `Programer1804/engenharia-de-requisitos`).
+O PR não pôde ser aberto porque o `gh` não estava autenticado; a IA passou ao
+humano o comando `gh auth login` e o link de comparação como alternativa.
+Os tokens das sessões locais de demonstração aparecem no transcript; não são
+segredos (senha pública `demo1234`), e isso foi dito no PR.
 
 **Arquivos alterados:** este registro e `docs/ia/INDICE.md`.
 
-**Decisão humana:** aceito (pedido de commit e PR).
+**Decisão humana:** aceito — o humano escolheu autenticar o `gh` (interação 13).
+
+### 13 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+Já rodei gh auth login
+```
+
+**Saída (resumo):** O `gh auth status` ainda mostrava que ninguém estava logado. A IA
+leu o terminal do humano e viu o `gh auth login` parado na primeira pergunta;
+explicou os passos que faltavam. Nenhum arquivo alterado.
+
+**Arquivos alterados:** nenhum.
+
+**Decisão humana:** aceito — o humano concluiu o login (interação 14).
+
+### 14 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+Login concluído
+```
+
+**Saída (resumo):** Confirmou o login (`Programer1804`) e abriu o PR
+[mfigueireddo/engenharia-de-requisitos#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9)
+do branch `Programer1804:joao-pedro-feijoo-costa/uc32-cartoes` para a `main` do
+grupo, com a descrição pelo modelo. O projeto não tem CI. Fez um commit final só
+com este registro e o transcript atualizado. Não fez merge; falta a revisão de
+outro integrante.
+
+**Arquivos alterados:** este registro e o transcript.
+
+**Decisão humana:** aceito.
 
 ## Divergências e lacunas da ERS encontradas
 
@@ -361,7 +400,8 @@ Não fez merge (AGENTS.md, seção 6).
 - **Pendências:** RF-27 (criar PAGAMENTO_CARTAO com `ON DELETE SET NULL` e
   destravar o teste pulado); RNF-11 no gateway real; ligar a tela 08
   (Pagamento) à lista de cartões quando o pagamento for feito; revisão e
-  aprovação do PR por outro integrante.
+  aprovação do PR [#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9)
+  por outro integrante.
 
 ## Reflexão
 
