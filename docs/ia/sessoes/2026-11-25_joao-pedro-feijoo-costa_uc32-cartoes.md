@@ -11,7 +11,7 @@
 | Modelo (ID exato) | claude-opus-5-5 |
 | Modo de uso | agente |
 | Branch | joao-pedro-feijoo-costa/uc32-cartoes |
-| Commits | 64fb296 (código, registro e transcript) + commit final do registro; PR [#9](https://github.com/mfigueireddo/engenharia-de-requisitos/pull/9) |
+| Commits | 64fb296, 0074328, e3db4cf (merge da `main`), 0e5d806 (pagamento) e um commit final do registro; PR #9 fechado e substituído pelo PR novo |
 | Transcript | docs/ia/transcripts/2026-11-25_joao-pedro-feijoo-costa_1f3b0d9f-5d35-45cc-934d-863cf757b32a.jsonl |
 | Sessão anterior | — |
 
@@ -472,6 +472,41 @@ barrado (409). A senha da conta de teste foi gerada e não foi mostrada.
 (2) cobrar pelo gateway simulado (PAGAMENTO, PAGAMENTO_CARTAO, PAGO, RNF-01,
 RNF-02; sem Pix, pontos nem envio ao SGL); (3) sem cartão, o cliente cadastra
 e volta ao pagamento do mesmo pedido, sem refazer nada.
+
+### 17 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+me diga o email e senha utilizada para fazer os testes
+```
+
+**Saída (resumo):** O humano interrompeu a abertura do PR novo (o commit
+`0e5d806` já estava enviado e a `main` do grupo não tinha commits novos). A
+senha da conta de teste tinha sido gerada na hora e não foi guardada, então a
+IA trocou a senha dessa conta (só dela, no banco local) pela senha das contas
+de demonstração que está no README e informou o e-mail
+`teste.pagamento.0ea8d7@exemplo.com`. As contas de demonstração não foram tocadas.
+
+**Arquivos alterados:** este registro (o banco local não vai para o git).
+
+**Decisão humana:** aceito — o humano pediu para abrir o PR (interação 18).
+
+### 18 (2026-11-29)
+
+**Prompt (literal):**
+
+```text
+Sim, abrir o PR
+```
+
+**Saída (resumo):** Fez um commit com este registro, enviou o branch e abriu o
+PR novo na `main` do grupo, com a descrição pelo modelo cobrindo o UC32 e o
+pagamento. Não fez merge; falta a revisão de outro integrante.
+
+**Arquivos alterados:** este registro e o transcript.
+
+**Decisão humana:** aceito.
 
 ## Divergências e lacunas da ERS encontradas
 
