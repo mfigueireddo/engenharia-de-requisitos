@@ -1,6 +1,5 @@
-// Fim do UC28 (passo 11): pedido criado com status "RECEBIDO". No estilo da
-// tela 10. O pagamento (tela 08) ainda não existe no back-end, então esta tela
-// avisa que ele vem depois (decisão do humano nesta sessão).
+// Tela 10 – Pedido confirmado: aparece depois que o pagamento (tela 08,
+// paginas/Pagamento.tsx) é aprovado e o pedido passa a PAGO (RN-08).
 import { Pedido } from "../api";
 import { Aviso, Botao, Cartao, IconeCheck, ResumoValores, Selo } from "../componentes";
 import { enderecoCurto, NOME_ATENDIMENTO, reais } from "../formatar";
@@ -35,7 +34,7 @@ export default function PedidoRecebido({ pedidoId }: { pedidoId: number }) {
     <div className="tela tela--branco tela--com-rodape">
       <main className="tela__conteudo pagina-sucesso">
         <div className="pagina-sucesso__icone"><IconeCheck tamanho={48} /></div>
-        <h1 className="pagina-sucesso__titulo">Pedido recebido!</h1>
+        <h1 className="pagina-sucesso__titulo">{p?.status === "PAGO" ? "Pedido confirmado!" : "Pedido recebido!"}</h1>
         <p className="texto-suave">Pedido #{pedidoId}{guardado?.unidade ? ` • ${guardado.unidade}` : ""}</p>
         {p ? (
           <Selo tom="aviso">
@@ -65,12 +64,17 @@ export default function PedidoRecebido({ pedidoId }: { pedidoId: number }) {
           </Cartao>
         ) : null}
 
-        <Aviso tom="info">
-          Próximo passo: o pagamento (Pix, cartão ou pontos). Essa etapa ainda está em desenvolvimento no app.
-        </Aviso>
+        {p?.status === "PAGO" ? (
+          <Aviso tom="sucesso">Pagamento aprovado. Agora é com a loja: acompanhe o preparo pelo app.</Aviso>
+        ) : (
+          <Aviso tom="info" acao={<Botao variante="texto" onClick={() => ir({ tela: "pagamento", pedidoId })}>Pagar</Botao>}>
+            Falta o pagamento deste pedido.
+          </Aviso>
+        )}
       </main>
       <div className="tela__rodape">
-        <Botao largo onClick={() => ir({ tela: "inicio" }, { substituir: true })}>Voltar ao início</Botao>
+        <Botao largo onClick={() => ir({ tela: "pedido", pedidoId }, { substituir: true })}>Acompanhar pedido</Botao>
+        <Botao variante="texto" largo onClick={() => ir({ tela: "inicio" }, { substituir: true })}>Voltar ao início</Botao>
       </div>
     </div>
   );

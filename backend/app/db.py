@@ -45,3 +45,19 @@ def inicializar() -> None:
                 f"O banco {caminho_banco()} usa o esquema antigo (tabelas {', '.join(antigas)}). "
                 "Apague o arquivo para recriá-lo com o esquema atual.")
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _recusar_colunas_faltando(conn)
+
+
+# Colunas acrescentadas a tabelas que já existiam. CREATE TABLE IF NOT EXISTS
+# não as cria num banco antigo, então o app recusa o banco (sem migração).
+_COLUNAS_NOVAS = {"cartao_salvo": ("apelido",)}
+
+
+def _recusar_colunas_faltando(conn: sqlite3.Connection) -> None:
+    for tabela, colunas in _COLUNAS_NOVAS.items():
+        existentes = {linha[1] for linha in conn.execute(f"PRAGMA table_info({tabela})")}
+        faltando = [c for c in colunas if c not in existentes]
+        if faltando:
+            raise RuntimeError(
+                f"O banco {caminho_banco()} é de um esquema antigo ({tabela} sem {', '.join(faltando)}). "
+                "Apague o arquivo para recriá-lo (bash scripts/rodar.sh --resetar-banco).")

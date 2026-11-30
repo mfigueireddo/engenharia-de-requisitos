@@ -1,0 +1,7 @@
+{
+  "_comentario": "Números de teste do Gateway de Pagamento simulado. Qualquer outro número com formato válido (Luhn, bandeira conhecida, validade não vencida, CVV certo) é salvo e as cobranças com ele são aprovadas.",
+  "recusados": ["4000000000000002"],
+  "sem_resposta": ["4000000000000119"],
+  "cobranca_recusada": ["4000000000000341"],
+  "cobranca_sem_resposta": ["4000000000009995"]
+}

@@ -1,7 +1,9 @@
 // Tela 02 – Início / Unidades. A ERS não pede distância/horário na lista de
 // unidades nem o SGL simulado os envia: mostramos endereço e drive-thru (RN-04).
 import { api } from "../api";
-import { Aviso, BarraSacola, Botao, Carregando, Cartao, IconeLoja, Selo, Tela } from "../componentes";
+import {
+  Aviso, BarraSacola, Botao, Carregando, Cartao, IconeCartaoCredito, IconeLoja, IconeSeta, Selo, Tela,
+} from "../componentes";
 import { useCarrinho } from "../contextos/Carrinho";
 import { useSessao } from "../contextos/Sessao";
 import { ir } from "../navegacao";
@@ -25,6 +27,21 @@ export default function Inicio() {
 
   return (
     <Tela cabecalho={cabecalho} aba="inicio" fundo="cinza">
+      {/* Atalho para o UC32 (decisão do grupo: acesso pelo Início). Aparece sempre:
+          o visitante vai para "Entrar" e volta para os cartões depois (RN-01, App.tsx). */}
+      <Cartao aoClicar={() => ir({ tela: "cartoes" })} aria-label="Meus cartões">
+        <div className="atalho">
+          <div className="atalho__icone"><IconeCartaoCredito /></div>
+          <div className="atalho__texto">
+            <strong>Meus cartões</strong>
+            <span className="texto-suave">
+              {cliente ? "Salve um cartão e pague mais rápido" : "Entre na sua conta para salvar seus cartões"}
+            </span>
+          </div>
+          <span className="atalho__seta"><IconeSeta tamanho={20} /></span>
+        </div>
+      </Cartao>
+
       <div className="banner">
         <p className="banner__sobre">BURGUERJÁ</p>
         <p className="banner__titulo">Entrega, retirada ou drive-thru</p>

@@ -19,17 +19,19 @@ entra aqui no mesmo commit.
 │   ├── requirements.txt      Dependências Python (versões fixas)
 │   ├── app/
 │   │   ├── main.py           Cria o app FastAPI e registra os routers
-│   │   ├── db.py             Conexão com o SQLite (arquivo em BURGUERJA_DB) e esquema
+│   │   ├── db.py             Conexão com o SQLite (arquivo em BURGUERJA_DB), esquema e recusa de banco antigo
 │   │   ├── schema.sql        DDL do banco, segue docs/srs/Projeto_Relacional_de_Tabelas.drawio
 │   │   ├── dinheiro.py       Valores em centavos inteiros, sem float (RNF-23)
 │   │   ├── relogio.py        Data/hora atual (os testes trocam por monkeypatch)
-│   │   ├── seguranca.py      bcrypt, token de sessão, conexão por requisição e cliente_atual (RNF-09, RNF-13)
+│   │   ├── seguranca.py      bcrypt, token de sessão, conexão por requisição, cliente_atual e 422 sem os valores enviados (RNF-09, RNF-12, RNF-13)
 │   │   ├── routers/          Rotas da API, um arquivo por funcionalidade
 │   │   │   ├── saude.py      /api/health
 │   │   │   ├── auth.py       /api/auth/*, /api/clientes/me — infra mínima (Q1)
 │   │   │   ├── unidades.py   /api/unidades e cardápio — públicas, infra mínima (Q1, Q2)
 │   │   │   ├── carrinho.py   /api/carrinho — UC29 (+ adicionar/esvaziar, infra mínima)
 │   │   │   ├── cupons.py     /api/cupons e /api/cupons/aplicar — UC30
+│   │   │   ├── cartoes.py    /api/cartoes (listar, cadastrar, remover) — UC32
+│   │   │   ├── pagamentos.py POST /api/pedidos/{id}/pagamento — pagamento com cartão salvo (UC28 passo 11, tela 08)
 │   │   │   ├── enderecos.py  GET /api/enderecos — só listagem, usada pelo UC28 (CRUD = UC33)
 │   │   │   ├── pedidos.py    /api/pedidos/previa e /api/pedidos — UC28 (+ A3 / UC30)
 │   │   │   └── acompanhamento.py  /api/pedidos, webhook SGL e WebSocket — UC31
@@ -38,13 +40,16 @@ entra aqui no mesmo commit.
 │   │   │   ├── cardapio.py   Cache do cardápio do SGL (RF-10, RF-13, RNF-03, RNF-22)
 │   │   │   ├── carrinho.py   Carrinho recalculado (UC29, E1–E3)
 │   │   │   ├── cupons.py     UC30: listagem, validação, desconto percentual/isento e uso
+│   │   │   ├── cartoes.py    UC32: E1, envio ao gateway, cartão repetido, remoção (RF-24 a RF-28)
+│   │   │   ├── pagamentos.py Cobrança no gateway, PAGO, uma cobrança por pedido (RN-08, RNF-01, RNF-02)
 │   │   │   ├── checkout.py   UC28: distância, taxa, tempo, cupom (A3), total e confirmação
 │   │   │   └── acompanhamento.py UC31: histórico, detalhe, notificações e conexões em tempo real
 │   │   └── integracoes/      Clientes dos sistemas externos, simulados (RNF-19)
 │   │       ├── base.py       Tempo limite + IntegracaoIndisponivel
 │   │       ├── sgl.py        Cardápio das unidades (SGL)
 │   │       ├── geocodificacao.py  CEP → latitude/longitude por tabela fixa (decisão Q8)
-│   │       └── dados_simulados/   Respostas fixas dos mocks (JSON)
+│   │       ├── gateway_pagamento.py  Gateway de Pagamento: tokenização de cartão (UC32) e cobrança; números de teste no topo
+│   │       └── dados_simulados/   Respostas fixas dos mocks (JSON; gateway_cartoes.json = números de teste)
 │   ├── scripts/
 │   │   ├── dados_demo.py     Cliente de demonstração com endereços e cupons (só desenvolvimento; não é rota)
 │   │   └── base_compartilhada.py  Recria o banco local com a base de testes do grupo (usa dados_demo)
@@ -58,6 +63,8 @@ entra aqui no mesmo commit.
 │       ├── test_checkout.py  UC28
 │       ├── test_acompanhamento.py UC31 (RF-19 a RF-23, RNF-13, RNF-15, WebSocket)
 │       ├── test_cupons.py    UC30 (RF-14 a RF-18, RN-07)
+│       ├── test_cartoes.py   UC32 (RF-24 a RF-28, E1, E2, A1, RNF-12, RNF-13)
+│       ├── test_pagamentos.py Pagamento com cartão (RN-08, RNF-01, RNF-02, RNF-13, RNF-26)
 │       ├── test_dinheiro.py  RNF-23
 │       ├── test_integracoes.py  RNF-19 com falhas simuladas
 │       ├── test_concorrencia.py Conexão usada em outra thread (evita "database is locked")
@@ -80,7 +87,7 @@ entra aqui no mesmo commit.
 │       ├── contextos/        Estado compartilhado: Sessao.tsx (cliente, unidade) e Carrinho.tsx
 │       ├── componentes/      Componentes reutilizáveis (Botao, Campo, Cartao, Tela, Folha...) + componentes.css
 │       └── paginas/          Uma tela por arquivo (Entrar, Inicio, Cardapio, DetalheItem, Sacola,
-│                             Cupons, Checkout, PedidoRecebido, Pedidos, AcompanharPedido, EmBreve) + paginas.css
+│                             Cupons, Checkout, Pagamento, PedidoRecebido, Pedidos, AcompanharPedido, Cartoes, EmBreve) + paginas.css
 ├── docs/
 │   ├── srs/                  ERS em Markdown (srs-pt.md) + figuras (media/)
 │   │   └── Projeto_Relacional_de_Tabelas.drawio  Modelo relacional do grupo (ERS, Ap. B.3); abrir em app.diagrams.net
@@ -106,6 +113,8 @@ entra aqui no mesmo commit.
    quem mudar uma tabela atualiza os dois no mesmo PR. Se o diagrama contradisser
    a ERS, vale a ERS (ex.: status `SAIU_PARA_ENTREGA`, RF-21). Não há migração:
    mudou o esquema, apague o `burguerja.db` local (o app recusa banco antigo).
+   Coluna nova numa tabela que já existe entra em `_COLUNAS_NOVAS` do `db.py`,
+   para o app recusar o banco antigo com uma mensagem clara.
 4. **Chamadas HTTP do front-end só em `frontend/src/api.ts`** (ou em `src/api/`
    quando crescer). Componentes não chamam `fetch` diretamente.
 5. **Todo endpoint novo ganha teste** em `backend/tests/`.
@@ -155,16 +164,24 @@ entra aqui no mesmo commit.
     assinado com HMAC-SHA256 no header `X-SGL-Signature` e segredo da variável
     `BURGUERJA_SGL_WEBHOOK_SECRET`; o front-end acompanha por `GET /api/pedidos/{id}`
     e WebSocket `/api/ws/pedidos/{id}?token=...`.
+22. **Dados de cartão (RF-24, RNF-12):** o número completo e o CVV só passam
+    pelo back-end a caminho de `integracoes/gateway_pagamento.py`. Não vão para
+    o banco, para log, para exceção nem para resposta de erro. O 422 de
+    validação do FastAPI é trocado por `seguranca.erro_validacao_sem_entrada`,
+    que não devolve os valores enviados. Checagens do cartão (Luhn, bandeira,
+    validade, CVV) ficam só no gateway simulado. O nome do titular também não é
+    gravado; o apelido do cartão é opcional e não pode conter o número.
 
 ## Crescimento previsto (sugestão, não obrigatório)
 
-Os próximos casos de uso (UC31, UC32, UC33) entram como novos arquivos
+O próximo caso de uso (UC33) entra como novos arquivos
 em `routers/` e `servicos/`, criando no `schema.sql` as tabelas do diagrama que
-ainda faltam: PAGAMENTO com
-PAGAMENTO_PIX/CARTAO/PONTOS e CARTAO_SALVO (Table-Per-Type, ERS 2.5) e
+ainda faltam: PAGAMENTO_PIX e PAGAMENTO_PONTOS (Table-Per-Type, ERS 2.5; PAGAMENTO e
+PAGAMENTO_CARTAO já existem, com a tela 08 só para cartão salvo) e
 PROGRAMA_FIDELIDADE, PONTOS_FIDELIDADE e CONSUMO_PONTOS (triggers de fidelidade;
 crédito quando o pedido chega a ENTREGUE, RN-11; valores do diagrama como
 provisórios do TBD-2, decisão de 2026-11-19). No front-end:
-o pagamento substitui a tela `PedidoRecebido` (telas 08–10), e o UC31 e a
-fidelidade substituem `EmBreve` (telas 11–14). O UC33 (tela 03) deve ligar o
+o Pix (tela 09) e os pontos entram em `Pagamento` (tela 08), e a fidelidade
+substitui `EmBreve` (tela 14; o UC31 já cobre as telas 11 e 13). O envio do
+pedido pago ao SGL (RN-08) também falta. O UC33 (tela 03) deve ligar o
 "novo endereço" do `Checkout` (UC28 A2). Ao fazer isso, atualize a árvore e as regras acima.

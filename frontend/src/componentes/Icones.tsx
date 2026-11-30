@@ -38,3 +38,10 @@ export const IconeBusca = ({ tamanho }: P) => (
 export const IconeLoja = ({ tamanho }: P) => (
   <svg {...base(tamanho)}><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M10 20v-5h4v5" /></svg>
 );
+export const IconeCartaoCredito = ({ tamanho }: P) => (
+  <svg {...base(tamanho)}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>
+);
+export const IconeSeta = ({ tamanho }: P) => <svg {...base(tamanho)}><path d="M9 6l6 6-6 6" /></svg>;
+export const IconeCadeado = ({ tamanho }: P) => (
+  <svg {...base(tamanho)}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+);
